@@ -1,0 +1,39 @@
+name: Migrazione archivio album
+on:
+  push:
+    paths:
+      - '.github/workflows/album-refactor.yml'
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai elenco album
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          p=pathlib.Path('index.html')
+          s=p.read_text()
+          m=re.search(r'const ESCURSIONI = (\[.*?\]);',s,re.S)
+          if not m: raise SystemExit('Elenco non trovato')
+          entries=[]
+          for line in m.group(1).splitlines():
+              a=re.search(r'file:\s*"([^"]+)"\s*,\s*link:\s*"([^"]+)"',line)
+              if a: entries.append(dict(file=a[1],link=a[2]))
+          if len(entries)!=9: raise SystemExit('Numero album inatteso')
+          pathlib.Path('album.json').write_text(json.dumps(entries,ensure_ascii=False,indent=2)+'\n')
+          s=s[:m.start()]+s[m.end():]
+          s=s.replace('function costruisci(){','async function costruisci(){')
+          s=s.replace('ESCURSIONI.map(leggi)', 'const response=await fetch("album.json", {cache:"no-cache"});\n  if(!response.ok){pronta=false;throw new Error("Archivio non disponibile")}\n  const ESCURSIONI=await response.json();\n  ESCURSIONI.map(leggi)')
+          if 'const ESCURSIONI=await response.json()' not in s: raise SystemExit('Sostituzione fallita')
+          p.write_text(s)
+          PY
+      - name: Pubblica migrazione
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html album.json
+          git commit -m "Separa archivio album da index.html"
+          git push
