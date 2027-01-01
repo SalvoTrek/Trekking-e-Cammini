@@ -399,6 +399,7 @@ function leggi(e){
   /* nomi alternativi della copertina, provati in ordine (es. se il file e' stato caricato come "...jpg.jpeg" o con estensione maiuscola) */
   const video=/\.(mp4|m4v|mov|webm|ogv)$/i.test(e.file)||/\.(mp4|m4v|mov|webm|ogv)\.[^.]+$/i.test(e.file);   // e' un video?
   const prove=(video?[e.file,e.file+".mp4",nome+".mp4",nome+".MP4",nome+".mov",nome+".MOV",nome+".m4v",nome+".webm"]:[e.file,e.file+".jpeg",nome+".jpg",nome+".jpeg",nome+".JPG",nome+".JPEG",nome+".png",nome+".webp"]).filter((v,k,a)=>a.indexOf(v)===k).map(f=>"assets/"+encodeURIComponent(f));
+  if(e.cover)prove.unshift("assets/"+encodeURIComponent(e.cover));
   const r={prove,video,link:e.link,titolo:nome.replace(/_/g," "),data:"",chiave:0};
   if(!m)return r;
   const y=+m[1],mo=+m[2],d=+m[3];
