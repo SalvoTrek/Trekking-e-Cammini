@@ -1,0 +1,37 @@
+name: Ottimizza poster
+on:
+  push:
+    paths:
+      - '.github/workflows/ottimizza-poster.yml'
+permissions:
+  contents: write
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai poster
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import pathlib,re,base64,json,urllib.request,os
+          p=pathlib.Path('index.html')
+          s=p.read_text()
+          m=re.search(r'(<img class="fallback" id="poster" src=")data:image/jpeg;base64,([^"]+)(")',s)
+          if not m: raise SystemExit('Poster non trovato')
+          pathlib.Path('assets').mkdir(exist_ok=True)
+          pathlib.Path('assets/home-poster.jpg').write_bytes(base64.b64decode(m[2]))
+          s=s[:m.start()]+m[1]+'assets/home-poster.jpg'+m[3]+s[m.end():]
+          p.write_text(s)
+          req=urllib.request.Request('https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs/66d7cfc0de61a740cf3f0dbf65e3130298cc1f89',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+          blob=json.load(urllib.request.urlopen(req))
+          pathlib.Path('assets/20261203_Grappa_Anello_del_Monfenera.webp').write_bytes(base64.b64decode(blob['content']))
+          PY
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/home-poster.jpg assets/20261203_Grappa_Anello_del_Monfenera.webp
+          git commit -m "Estrae poster e aggiunge copertina provvisoria"
+          git push
